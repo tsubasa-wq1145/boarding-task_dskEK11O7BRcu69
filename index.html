@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BoardingTask</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2330;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --text-muted: #6b7280;
+    --text-dim: #9ca3af;
+    --accent: #4a9eff;
+    --cat-work: #1a4a8a;
+    --cat-work-light: #2563c4;
+    --cat-private: #8a1a2a;
+    --cat-private-light: #c42535;
+    --cat-other: #2a2d3a;
+    --cat-other-light: #3d4255;
+    --expired-border: #ef4444;
+    --perf-line: rgba(255,255,255,0.06);
+    --shadow: 0 8px 32px rgba(0,0,0,0.5);
+    --radius: 12px;
+    --ticket-bg: #1c2033;
+    --ticket-header-h: 72px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ───── APP SHELL ───── */
+  #app {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* ───── HEADER ───── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .header-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 34px;
+    height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  /* ───── SORT BAR ───── */
+  .sort-bar {
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  .task-count {
+    margin-left: auto;
+    color: var(--accent);
+  }
+
+  /* ───── TICKET LIST ───── */
+  #ticket-list {
+    flex: 1;
+    padding: 12px 16px 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ───── TICKET CARD ───── */
+  .ticket {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--ticket-bg);
+    box-shadow: var(--shadow);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    touch-action: pan-y;
+    border: 1px solid var(--border);
+  }
+
+  .ticket.expired {
+    border: 1.5px solid var(--expired-border);
+  }
+
+  .ticket.expired .ticket-header::after {
+    content: 'OVERDUE';
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--expired-border);
+    letter-spacing: 1px;
+  }
+
+  .ticket.swiping-left  { transform: translateX(-100%); opacity: 0; }
+  .ticket.swiping-right { transform: translateX(100%);  opacity: 0; }
+  .ticket.removing      { max-height: 0; padding: 0; margin: 0; opacity: 0; transition: max-height 0.3s ease, opacity 0.3s ease, margin 0.3s ease; }
+
+  /* ── TICKET HEADER (always visible) ── */
+  .ticket-header {
+    height: var(--ticket-header-h);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+  }
+
+  .cat-work    .ticket-header { background: linear-gradient(135deg, var(--cat-work) 0%, var(--cat-work-light) 100%); }
+  .cat-private .ticket-header { background: linear-gradient(135deg, var(--cat-private) 0%, var(--cat-private-light) 100%); }
+  .cat-other   .ticket-header { background: linear-gradient(135deg, var(--cat-other) 0%, var(--cat-other-light) 100%); }
+
+  .ticket-header-left {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cat-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-sub {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    color: rgba(255,255,255,0.85);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ticket-header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin-left: 12px;
+    flex-shrink: 0;
+  }
+
+  .header-date {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 1px;
+  }
+
+  .header-time {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+    letter-spacing: 1px;
+  }
+
+  /* expand chevron */
+  .ticket-header::before {
+    content: '›';
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%) rotate(90deg);
+    font-size: 16px;
+    color: rgba(255,255,255,0.4);
+    transition: transform 0.3s ease;
+    line-height: 1;
+  }
+
+  .ticket.expanded .ticket-header::before {
+    transform: translateX(-50%) rotate(-90deg);
+  }
+
+  /* perforation line */
+  .perf-line {
+    height: 1px;
+    background: repeating-linear-gradient(90deg, transparent, transparent 6px, var(--border) 6px, var(--border) 12px);
+    position: relative;
+    display: none;
+  }
+
+  .ticket.expanded .perf-line { display: block; }
+
+  .perf-line::before,
+  .perf-line::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    background: var(--bg);
+    border-radius: 50%;
+  }
+
+  .perf-line::before { left: -8px; }
+  .perf-line::after  { right: -8px; }
+
+  /* ── TICKET BODY ── */
+  .ticket-body {
+    display: none;
+    padding: 16px 16px 0;
+    background: var(--ticket-bg);
+  }
+
+  .ticket.expanded .ticket-body { display: block; }
+
+  /* destination row */
+  .dest-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .dest-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+
+  .dest-name {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 1;
+    color: var(--text);
+    word-break: break-all;
+  }
+
+  /* info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px 8px;
+    margin-bottom: 16px;
+  }
+
+  .info-item {}
+
+  .info-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+
+  .info-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .info-value.small {
+    font-size: 13px;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  .priority-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .prio-1 { background: rgba(100,116,139,0.3); color: #94a3b8; }
+  .prio-2 { background: rgba(245,158,11,0.2);  color: #f59e0b; }
+  .prio-3 { background: rgba(239,68,68,0.2);   color: #ef4444; }
+
+  /* QR section */
+  .qr-section {
+    border-top: 1px dashed var(--border);
+    padding: 14px 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .qr-wrapper {
+    flex-shrink: 0;
+    background: white;
+    padding: 6px;
+    border-radius: 6px;
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .qr-wrapper canvas, .qr-wrapper img { display: block; }
+
+  .qr-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .qr-info-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  .task-id-display {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 3px;
+  }
+
+  .swipe-hint {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ───── FAB ───── */
+  #fab {
+    position: fixed;
+    bottom: 28px;
+    right: 50%;
+    transform: translateX(50%);
+    width: calc(100% - 32px);
+    max-width: 398px;
+    height: 52px;
+    background: var(--accent);
+    border: none;
+    border-radius: 14px;
+    color: white;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 4px 20px rgba(74,158,255,0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    z-index: 90;
+  }
+
+  #fab:active { transform: translateX(50%) scale(0.97); box-shadow: 0 2px 10px rgba(74,158,255,0.3); }
+
+  /* ───── MODAL ───── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 200;
+    align-items: flex-end;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal-sheet {
+    width: 100%;
+    max-width: 430px;
+    margin: 0 auto;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 40px;
+    max-height: 92dvh;
+    overflow-y: auto;
+    animation: slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+
+  .modal-handle {
+    width: 40px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+
+  .modal-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--text);
+    margin-bottom: 20px;
+    text-transform: uppercase;
+  }
+
+  /* form */
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  label {
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  input[type="text"], input[type="date"], input[type="time"], select, input[type="number"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 12px 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  input:focus, select:focus { border-color: var(--accent); }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  select option { background: var(--surface2); color: var(--text); }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* priority selector */
+  .prio-group {
+    display: flex;
+    gap: 10px;
+  }
+
+  .prio-btn {
+    flex: 1;
+    height: 44px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .prio-btn.active-1 { background: rgba(100,116,139,0.3); border-color: #94a3b8; color: #94a3b8; }
+  .prio-btn.active-2 { background: rgba(245,158,11,0.2);  border-color: #f59e0b; color: #f59e0b; }
+  .prio-btn.active-3 { background: rgba(239,68,68,0.2);   border-color: #ef4444; color: #ef4444; }
+
+  /* category with custom add */
+  .cat-add-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .cat-add-row input {
+    flex: 1;
+    font-size: 13px;
+  }
+
+  .btn-add-cat {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--accent);
+    padding: 0 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s;
+  }
+
+  .btn-add-cat:active { background: var(--surface); }
+
+  /* submit */
+  .btn-submit {
+    width: 100%;
+    height: 52px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: opacity 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-submit:active { opacity: 0.85; }
+
+  /* ───── EMPTY STATE ───── */
+  #empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--text-muted);
+    padding: 40px;
+    text-align: center;
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    opacity: 0.4;
+  }
+
+  .empty-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ───── SWIPE OVERLAY ───── */
+  .swipe-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s;
+    z-index: 0;
+  }
+
+  .swipe-bg.left  { background: linear-gradient(90deg, transparent, rgba(239,68,68,0.2)); justify-content: flex-end; padding-right: 24px; color: #ef4444; }
+  .swipe-bg.right { background: linear-gradient(90deg, rgba(34,197,94,0.2), transparent); justify-content: flex-start; padding-left: 24px; color: #22c55e; }
+
+  .ticket-inner {
+    position: relative;
+    z-index: 1;
+    background: var(--ticket-bg);
+    border-radius: var(--radius);
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="header-logo">
+      <div class="logo-icon">✈</div>
+      <div class="logo-text">BOARDING<span>TASK</span></div>
+    </div>
+  </header>
+
+  <div class="sort-bar">
+    <span>— ACTIVE MISSIONS</span>
+    <span class="task-count" id="task-count">0 TASKS</span>
+  </div>
+
+  <div id="ticket-list"></div>
+  <div id="empty-state" style="display:none">
+    <div class="empty-icon">🛫</div>
+    <div class="empty-text">No tasks in queue</div>
+    <div style="font-size:12px;font-family:'Share Tech Mono',monospace;letter-spacing:1px">タスクを追加してください</div>
+  </div>
+
+  <button id="fab" onclick="openModal()">＋ タスク入力</button>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">✈ New Mission</div>
+
+    <div class="form-group">
+      <label>カテゴリ</label>
+      <select id="f-cat" onchange="onCatChange()">
+        <option value="仕事">仕事</option>
+        <option value="プライベート">プライベート</option>
+        <option value="その他">その他</option>
+      </select>
+      <div class="cat-add-row">
+        <input type="text" id="f-newcat" placeholder="カテゴリを追加...">
+        <button class="btn-add-cat" onclick="addCategory()">追加</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>タスク名</label>
+      <input type="text" id="f-name" placeholder="例: 企画書を仕上げる">
+    </div>
+
+    <div class="form-group">
+      <label>開始タイミング</label>
+      <div class="form-row">
+        <input type="date" id="f-start-date">
+        <input type="time" id="f-start-time">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>終了期限</label>
+      <div class="form-row">
+        <input type="date" id="f-end-date">
+        <input type="time" id="f-end-time">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>優先度</label>
+      <div class="prio-group">
+        <button class="prio-btn" data-prio="1" onclick="setPriority(1)">1</button>
+        <button class="prio-btn" data-prio="2" onclick="setPriority(2)">2</button>
+        <button class="prio-btn" data-prio="3" onclick="setPriority(3)">3</button>
+      </div>
+    </div>
+
+    <button class="btn-submit" onclick="addTask()">BOARDING — 追加する</button>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────
+let tasks = JSON.parse(localStorage.getItem('boardingTasks') || '[]');
+let taskCounter = parseInt(localStorage.getItem('boardingCounter') || '0');
+let selectedPriority = 2;
+let categories = JSON.parse(localStorage.getItem('boardingCats') || '["仕事","プライベート","その他"]');
+
+const CAT_CLASSES = {
+  '仕事': 'cat-work',
+  'プライベート': 'cat-private',
+};
+function getCatClass(c) { return CAT_CLASSES[c] || 'cat-other'; }
+
+function catPrefix(c) {
+  if (c === '仕事') return 'WRK';
+  if (c === 'プライベート') return 'PVT';
+  return c.substring(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, 'X') || 'OTH';
+}
+
+function saveData() {
+  localStorage.setItem('boardingTasks', JSON.stringify(tasks));
+  localStorage.setItem('boardingCounter', String(taskCounter));
+  localStorage.setItem('boardingCats', JSON.stringify(categories));
+}
+
+// ─── DATE UTILS ──────────────────────────
+function fmtDate(d) {
+  if (!d) return '——';
+  const [y, m, day] = d.split('-');
+  return `${m}/${day}`;
+}
+
+function fmtTime(t) { return t || '——:——'; }
+
+function isExpired(endDate, endTime) {
+  if (!endDate) return false;
+  const end = new Date(`${endDate}T${endTime || '23:59'}`);
+  return end < new Date();
+}
+
+// ─── RENDER ──────────────────────────────
+function render() {
+  const list = document.getElementById('ticket-list');
+  const empty = document.getElementById('empty-state');
+  const count = document.getElementById('task-count');
+
+  list.innerHTML = '';
+  count.textContent = `${tasks.length} TASK${tasks.length !== 1 ? 'S' : ''}`;
+
+  if (tasks.length === 0) {
+    empty.style.display = 'flex';
+    list.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.style.display = 'flex';
+
+  tasks.forEach((t, idx) => {
+    const expired = isExpired(t.endDate, t.endTime);
+    const catClass = getCatClass(t.category);
+    const el = document.createElement('div');
+    el.className = `ticket ${catClass}${expired ? ' expired' : ''}`;
+    el.dataset.idx = idx;
+
+    el.innerHTML = `
+      <div class="swipe-bg left">COMPLETE ✓</div>
+      <div class="swipe-bg right">DELETE ✗</div>
+      <div class="ticket-inner">
+        <div class="ticket-header" onclick="toggleTicket(${idx})">
+          <div class="ticket-header-left">
+            <div class="cat-label">${escHtml(t.category)}</div>
+            <div class="header-sub">${escHtml(t.name)}</div>
+          </div>
+          <div class="ticket-header-right">
+            <div class="header-date">${fmtDate(t.startDate)}</div>
+            <div class="header-time">${fmtTime(t.startTime)}</div>
+          </div>
+        </div>
+        <div class="perf-line"></div>
+        <div class="ticket-body">
+          <div class="dest-row">
+            <div style="flex:1;min-width:0;">
+              <div class="dest-label">MISSION / タスク名</div>
+              <div class="dest-name">${escHtml(t.name)}</div>
+            </div>
+          </div>
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="info-label">FLIGHT NO.</div>
+              <div class="info-value" style="font-size:15px;font-family:'Share Tech Mono',monospace;color:var(--accent)">${t.taskId}</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">DEPARTURE</div>
+              <div class="info-value small">${fmtDate(t.startDate)}<br>${fmtTime(t.startTime)}</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">ARRIVAL</div>
+              <div class="info-value small${expired ? '" style="color:var(--expired-border)' : ''}">${fmtDate(t.endDate)}<br>${fmtTime(t.endTime)}</div>
+            </div>
+            <div class="info-item" style="grid-column:1">
+              <div class="info-label">SEAT / 優先度</div>
+              <div class="info-value">
+                <span class="priority-badge prio-${t.priority}">${t.priority}</span>
+              </div>
+            </div>
+            <div class="info-item" style="grid-column:2/4">
+              <div class="info-label">STATUS</div>
+              <div class="info-value" style="font-size:13px;font-family:'Share Tech Mono',monospace;color:${expired ? 'var(--expired-border)' : '#22c55e'}">${expired ? 'OVERDUE' : 'ON TIME'}</div>
+            </div>
+          </div>
+          <div class="qr-section">
+            <div class="qr-wrapper" id="qr-${t.taskId}"></div>
+            <div class="qr-info">
+              <div class="qr-info-label">BOARDING PASS ID</div>
+              <div class="task-id-display">${t.taskId}</div>
+              <div class="swipe-hint">← スワイプで完了 / 削除 →</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    list.appendChild(el);
+    setupSwipe(el, idx);
+  });
+
+  // QR codes (after DOM insertion)
+  tasks.forEach(t => {
+    const qrEl = document.getElementById(`qr-${t.taskId}`);
+    if (qrEl && !qrEl.hasChildNodes()) {
+      const qrText = `TASK:${t.taskId}\nNAME:${t.name}\nCAT:${t.category}\nSTART:${t.startDate} ${t.startTime}\nEND:${t.endDate} ${t.endTime}\nPRIO:${t.priority}`;
+      try {
+        new QRCode(qrEl, { text: qrText, width: 68, height: 68, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
+      } catch(e) {}
+    }
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toggleTicket(idx) {
+  const el = document.querySelector(`[data-idx="${idx}"]`);
+  if (!el) return;
+  el.classList.toggle('expanded');
+}
+
+// ─── SWIPE ───────────────────────────────
+function setupSwipe(el, idx) {
+  let startX = 0, currentX = 0, isDragging = false;
+  const inner = el.querySelector('.ticket-inner');
+  const bgL = el.querySelector('.swipe-bg.left');
+  const bgR = el.querySelector('.swipe-bg.right');
+  const threshold = 90;
+
+  function onStart(x) {
+    startX = x;
+    isDragging = true;
+    inner.style.transition = 'none';
+  }
+
+  function onMove(x) {
+    if (!isDragging) return;
+    currentX = x - startX;
+    inner.style.transform = `translateX(${currentX}px)`;
+    const prog = Math.abs(currentX) / threshold;
+    if (currentX < 0) {
+      bgL.style.opacity = Math.min(prog, 1);
+      bgR.style.opacity = 0;
+    } else {
+      bgR.style.opacity = Math.min(prog, 1);
+      bgL.style.opacity = 0;
+    }
+  }
+
+  function onEnd() {
+    if (!isDragging) return;
+    isDragging = false;
+    inner.style.transition = 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1)';
+    bgL.style.opacity = 0;
+    bgR.style.opacity = 0;
+
+    if (currentX < -threshold) {
+      // complete (swipe left)
+      inner.style.transform = `translateX(-110%)`;
+      setTimeout(() => removeTask(idx), 280);
+    } else if (currentX > threshold) {
+      // delete (swipe right)
+      inner.style.transform = `translateX(110%)`;
+      setTimeout(() => removeTask(idx), 280);
+    } else {
+      inner.style.transform = '';
+    }
+    currentX = 0;
+  }
+
+  el.addEventListener('touchstart', e => onStart(e.touches[0].clientX), { passive: true });
+  el.addEventListener('touchmove',  e => onMove(e.touches[0].clientX), { passive: true });
+  el.addEventListener('touchend',   () => onEnd());
+
+  let mouseDown = false;
+  el.addEventListener('mousedown', e => { mouseDown = true; onStart(e.clientX); });
+  window.addEventListener('mousemove', e => { if (mouseDown) onMove(e.clientX); });
+  window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; onEnd(); } });
+}
+
+function removeTask(idx) {
+  tasks.splice(idx, 1);
+  saveData();
+  render();
+}
+
+// ─── MODAL ───────────────────────────────
+function openModal() {
+  document.getElementById('modal').classList.add('open');
+  // defaults
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('f-start-date').value = today;
+  document.getElementById('f-end-date').value = today;
+  document.getElementById('f-start-time').value = '09:00';
+  document.getElementById('f-end-time').value = '18:00';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-newcat').value = '';
+  setPriority(2);
+  refreshCatSelect();
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function refreshCatSelect() {
+  const sel = document.getElementById('f-cat');
+  const cur = sel.value;
+  sel.innerHTML = categories.map(c => `<option value="${escHtml(c)}"${c===cur?' selected':''}>${escHtml(c)}</option>`).join('');
+}
+
+function onCatChange() {}
+
+function addCategory() {
+  const inp = document.getElementById('f-newcat');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!categories.includes(val)) {
+    categories.push(val);
+    saveData();
+  }
+  refreshCatSelect();
+  document.getElementById('f-cat').value = val;
+  inp.value = '';
+}
+
+function setPriority(p) {
+  selectedPriority = p;
+  document.querySelectorAll('.prio-btn').forEach(b => {
+    b.className = 'prio-btn' + (parseInt(b.dataset.prio) === p ? ` active-${p}` : '');
+  });
+}
+
+function addTask() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { document.getElementById('f-name').focus(); return; }
+
+  const cat = document.getElementById('f-cat').value;
+  taskCounter++;
+  const prefix = catPrefix(cat);
+  const taskId = `${prefix}-${String(taskCounter).padStart(3,'0')}`;
+
+  const task = {
+    taskId,
+    category: cat,
+    name,
+    startDate: document.getElementById('f-start-date').value,
+    startTime: document.getElementById('f-start-time').value,
+    endDate:   document.getElementById('f-end-date').value,
+    endTime:   document.getElementById('f-end-time').value,
+    priority:  selectedPriority,
+    createdAt: Date.now(),
+  };
+
+  tasks.unshift(task); // 作成順（最新が上）
+  saveData();
+  closeModal();
+  render();
+}
+
+// ─── INIT ────────────────────────────────
+render();
+</script>
+</body>
+</html>
